@@ -6,7 +6,9 @@ node_modules/
 # Environment
 .env.local
 .env*.local
+.env
 backend/.env
+backend/**/.env
 
 # Python
 __pycache__/
@@ -22,8 +24,15 @@ env/
 *.egg
 
 # Databases (local dev only — never commit production data)
+*.db
 backend/*.db
+backend/**/*.db
+# SQLite WAL sidecar files
+*.db-shm
+*.db-wal
+chroma_db/
 backend/chroma_db/
+backend/**/chroma_db/
 
 # Logs
 *.log
@@ -42,10 +51,20 @@ Thumbs.db
 # Next.js
 .next/
 out/
+tsconfig.tsbuildinfo
 
-# Static build artifacts
+# Static build artifacts / generated reports & screenshots
 backend/reports/
+backend/**/reports/
+backend/studio/reports/
+backend/**/screenshots/
 
-# Uploaded temp files
+# Per-user Studio workspaces (runtime-generated)
+backend/studio/workspaces/
+
+# Uploaded / sample data files
 backend/data/*.xlsx
 backend/data/*.csv
+backend/**/data/*.xlsx
+backend/**/data/*.csv
+backend/*.xlsx

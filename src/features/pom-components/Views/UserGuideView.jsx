@@ -373,7 +373,7 @@ cd ../..`}
                                             <Paper variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
                                                 <Chip label="Terminal 1 - Backend" color="primary" size="small" sx={{ mb: 2 }} />
                                                 <Typography component="pre" sx={styles.codeBlock('#D00000')}>
-{`cd studio/backend
+{`cd backend
 python3 -m uvicorn main:app --reload`}
                                                 </Typography>
                                                 <Typography variant="body2" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
@@ -385,11 +385,10 @@ python3 -m uvicorn main:app --reload`}
                                             <Paper variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
                                                 <Chip label="Terminal 2 - Frontend" color="secondary" size="small" sx={{ mb: 2 }} />
                                                 <Typography component="pre" sx={styles.codeBlock('#9c27b0')}>
-{`cd studio/frontend
-npm run dev`}
+{`npm run dev`}
                                                 </Typography>
                                                 <Typography variant="body2" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
-                                                    ✅ Frontend runs on: http://localhost:5173
+                                                    ✅ Frontend runs on: http://localhost:3000
                                                 </Typography>
                                             </Paper>
                                         </Grid>
@@ -401,7 +400,7 @@ npm run dev`}
                                             <strong>🎉 You're all set!</strong> Open your browser and navigate to:
                                         </Typography>
                                         <Box sx={{ ...styles.codeBlock('#10b981'), mt: 2 }}>
-                                            http://localhost:5173
+                                            http://localhost:3000
                                         </Box>
                                         <Typography variant="body2" color="text.secondary" sx={{ mt: 2, display: 'block' }}>
                                             💡 <strong>First-time users:</strong> Start with the <strong>Test Design</strong> page to generate test scenarios, or jump to <strong>Test Studio</strong> to record your first test!

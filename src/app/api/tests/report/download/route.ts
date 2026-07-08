@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-
-const PLAYWRIGHT_POM_API_BASE =
-  process.env.PLAYWRIGHT_POM_API_BASE || 'http://localhost:8000';
+import { getPomApiBase } from '@/lib/pomApiBase';
 
 export async function GET(request: NextRequest) {
-  const upstreamUrl = `${PLAYWRIGHT_POM_API_BASE}/api/tests/report/download`;
+  const upstreamUrl = `${getPomApiBase()}/api/tests/report/download`;
 
   try {
     const requestHeaders = new Headers();

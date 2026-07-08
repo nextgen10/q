@@ -1,5 +1,6 @@
 from fastapi import APIRouter, UploadFile, File, Form, Depends, HTTPException, Request
 from typing import List, Optional, Dict, Any
+import asyncio
 import os
 import re
 import tempfile
@@ -339,7 +340,9 @@ async def generate_test_cases(
         
         try:
             print("Calling Azure OpenAI...")
-            resp_json = call_azure_openai(prompt)
+            # Run the blocking HTTP call off the event loop so one in-flight
+            # generation doesn't stall other concurrent requests.
+            resp_json = await asyncio.to_thread(call_azure_openai, prompt)
             
             # Extract content safely
             llm_content = None

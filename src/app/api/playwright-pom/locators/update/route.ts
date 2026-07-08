@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-
-const PLAYWRIGHT_POM_API_BASE = process.env.PLAYWRIGHT_POM_API_BASE || 'http://localhost:8000';
+import { getPomApiBase } from '@/lib/pomApiBase';
 
 export async function POST(request: NextRequest) {
   try {
+    const PLAYWRIGHT_POM_API_BASE = getPomApiBase();
     const payload = await request.json().catch(() => ({}));
     const headers = new Headers({ 'Content-Type': 'application/json' });
     const apiKey = request.headers.get('x-api-key');

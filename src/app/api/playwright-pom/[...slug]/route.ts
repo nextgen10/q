@@ -1,16 +1,14 @@
 /**
  * Catch-all proxy route for Playwright POM Studio backend.
  * Forwards any /api/playwright-pom/[...slug] request to the POM backend
- * running at PLAYWRIGHT_POM_API_BASE (default: http://localhost:8000).
+ * running at PLAYWRIGHT_POM_API_BASE (dev default http://localhost:8000; required in production).
  *
  * More-specific sibling routes (e.g. /tests/list, /locators) take precedence
  * over this catch-all due to Next.js route resolution order.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-
-const POM_BASE =
-  process.env.PLAYWRIGHT_POM_API_BASE || 'http://localhost:8000';
+import { getPomApiBase } from '@/lib/pomApiBase';
 
 type Params = { slug: string[] };
 
@@ -44,7 +42,7 @@ async function proxyRequest(
 
   // Preserve query parameters
   const { search } = new URL(request.url);
-  const upstreamUrl = `${POM_BASE}${upstreamPath}${search}`;
+  const upstreamUrl = `${getPomApiBase()}${upstreamPath}${search}`;
 
   try {
     // Forward body for non-GET requests

@@ -31,7 +31,8 @@ import CompareArrowsIcon from '@mui/icons-material/CompareArrows';
 import HistoryIcon from '@mui/icons-material/History';
 import AssessmentIcon from '@mui/icons-material/Assessment';
 import { useAgentEvents } from '@/features/agent-eval/hooks/useAgentEvents';
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
+import { saveAs } from 'file-saver';
 import { useEvaluation } from '@/features/agent-eval/contexts/EvaluationContext';
 
 
@@ -1407,7 +1408,7 @@ function TestEvaluationsPage() {
 
 
 
-    const handleExportToExcel = () => {
+    const handleExportToExcel = async () => {
         if (!result || !result.per_query) {
             setSnackbarMessage("No evaluation results to export.");
             setOpenSnackbar(true);
@@ -1486,27 +1487,28 @@ function TestEvaluationsPage() {
             });
 
             // Create workbook and worksheet
-            const worksheet = XLSX.utils.json_to_sheet(exportData);
-            const workbook = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(workbook, worksheet, 'Evaluation Results');
+            const workbook = new ExcelJS.Workbook();
+            const worksheet = workbook.addWorksheet('Evaluation Results');
 
-            // Auto-size columns
+            const columnKeys = Object.keys(exportData[0] || {});
             const maxWidth = 50;
-            const colWidths = Object.keys(exportData[0] || {}).map(key => {
+            worksheet.columns = columnKeys.map(key => {
                 const maxLength = Math.max(
                     key.length,
-                    ...exportData.map(row => String(row[key] || '').length)
+                    ...exportData.map(row => String(row[key] ?? '').length)
                 );
-                return { wch: Math.min(maxLength + 2, maxWidth) };
+                return { header: key, key, width: Math.min(maxLength + 2, maxWidth) };
             });
-            worksheet['!cols'] = colWidths;
+            exportData.forEach(row => worksheet.addRow(row));
 
             // Generate filename with timestamp
             const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
             const filename = `evaluation_results_${timestamp}.xlsx`;
 
             // Download file
-            XLSX.writeFile(workbook, filename);
+            const buffer = await workbook.xlsx.writeBuffer();
+            const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+            saveAs(blob, filename);
 
             setSnackbarMessage(`Exported ${exportData.length} evaluations to ${filename}`);
             setOpenSnackbar(true);

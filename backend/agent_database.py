@@ -5,6 +5,7 @@ import re
 from datetime import datetime
 from typing import Optional, Dict, Any, List
 import math
+from db_utils import connect as _db_connect
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +24,7 @@ def sanitize_floats(obj):
 
 def init_db():
     """Initialize the SQLite database and create the table if it doesn't exist."""
-    conn = sqlite3.connect(DB_NAME)
+    conn = _db_connect(DB_NAME)
     try:
         cursor = conn.cursor()
         cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='evaluations'")
@@ -174,7 +175,7 @@ def update_prompt(prompt_key: str, updates: Dict[str, Any]) -> bool:
 
 def save_result(result_json: str, events_json: str = "[]", run_id: Optional[str] = None, app_id: Optional[str] = None):
     """Save a batch test result and events to the database."""
-    conn = sqlite3.connect(DB_NAME)
+    conn = _db_connect(DB_NAME)
     try:
         cursor = conn.cursor()
         timestamp = datetime.now().isoformat()
@@ -190,7 +191,7 @@ def save_result(result_json: str, events_json: str = "[]", run_id: Optional[str]
 
 def get_latest_result(app_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """Retrieve the most recent evaluation result and events, optionally scoped by app_id."""
-    conn = sqlite3.connect(DB_NAME)
+    conn = _db_connect(DB_NAME)
     try:
         cursor = conn.cursor()
         if app_id:
@@ -214,7 +215,7 @@ def get_latest_result(app_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
 
 def get_all_results(app_id: Optional[str] = None) -> List[Dict[str, Any]]:
     """Retrieve all historical evaluation results, optionally scoped by app_id."""
-    conn = sqlite3.connect(DB_NAME)
+    conn = _db_connect(DB_NAME)
     try:
         cursor = conn.cursor()
         if app_id:
@@ -252,7 +253,7 @@ def get_all_results(app_id: Optional[str] = None) -> List[Dict[str, Any]]:
 
 def save_feedback(rating: int, suggestion: str, app_id: Optional[str] = None):
     """Save user feedback to the database."""
-    conn = sqlite3.connect(DB_NAME)
+    conn = _db_connect(DB_NAME)
     try:
         cursor = conn.cursor()
         timestamp = datetime.now().isoformat()
@@ -266,7 +267,7 @@ def save_feedback(rating: int, suggestion: str, app_id: Optional[str] = None):
 
 def get_all_feedback(app_id: Optional[str] = None) -> List[Dict[str, Any]]:
     """Retrieve all feedback entries, optionally scoped by app_id."""
-    conn = sqlite3.connect(DB_NAME)
+    conn = _db_connect(DB_NAME)
     try:
         cursor = conn.cursor()
         if app_id:
@@ -292,7 +293,7 @@ def get_all_feedback(app_id: Optional[str] = None) -> List[Dict[str, Any]]:
 
 def respond_to_feedback(feedback_id: int, response_text: str) -> bool:
     """Add an admin response to a feedback entry."""
-    conn = sqlite3.connect(DB_NAME)
+    conn = _db_connect(DB_NAME)
     try:
         cursor = conn.cursor()
         cursor.execute(

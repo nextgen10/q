@@ -9,6 +9,7 @@ import sqlite3
 import logging
 import hmac
 import uuid
+from db_utils import connect as _db_connect
 from datetime import datetime
 from typing import Optional, Dict, Any, List
 from fastapi import Header, HTTPException, Depends, Query
@@ -143,7 +144,7 @@ def _ensure_default_admin(cursor: sqlite3.Cursor):
 
 def init_auth_tables():
     """Create auth tables if they don't exist."""
-    conn = sqlite3.connect(DB_NAME, timeout=10)
+    conn = _db_connect(DB_NAME)
     try:
         cursor = conn.cursor()
         cursor.execute('''
@@ -205,7 +206,7 @@ def register_application(app_name: str, owner_email: str = "") -> Dict[str, str]
     api_key = f"nxe_{secrets.token_urlsafe(32)}"
     api_key_hash = _hash_key(api_key)
 
-    conn = sqlite3.connect(DB_NAME, timeout=10)
+    conn = _db_connect(DB_NAME)
     try:
         cursor = conn.cursor()
         cursor.execute("SELECT app_id FROM applications WHERE app_id = ?", (app_id,))
@@ -234,7 +235,7 @@ def validate_api_key(api_key: str) -> Optional[Dict[str, Any]]:
     key_hash = _hash_key(api_key)
     if not key_hash:
         return None
-    conn = sqlite3.connect(DB_NAME, timeout=10)
+    conn = _db_connect(DB_NAME)
     try:
         cursor = conn.cursor()
         cursor.execute(
@@ -270,7 +271,7 @@ def rotate_api_key(app_id: str) -> Optional[str]:
         return None
     new_key = f"nxe_{secrets.token_urlsafe(32)}"
     new_hash = _hash_key(new_key)
-    conn = sqlite3.connect(DB_NAME, timeout=10)
+    conn = _db_connect(DB_NAME)
     try:
         cursor = conn.cursor()
         cursor.execute(
@@ -290,7 +291,7 @@ def rotate_api_key(app_id: str) -> Optional[str]:
 
 def list_applications() -> List[Dict[str, Any]]:
     """List all active registered applications (no secrets)."""
-    conn = sqlite3.connect(DB_NAME, timeout=10)
+    conn = _db_connect(DB_NAME)
     try:
         cursor = conn.cursor()
         cursor.execute(
@@ -309,7 +310,7 @@ def delete_application(app_id: str) -> bool:
     """Soft-delete an application (deactivate)."""
     if not isinstance(app_id, str) or not _VALID_APP_ID_RE.match(app_id):
         return False
-    conn = sqlite3.connect(DB_NAME, timeout=10)
+    conn = _db_connect(DB_NAME)
     try:
         cursor = conn.cursor()
         cursor.execute("UPDATE applications SET is_active = 0 WHERE app_id = ? AND is_active = 1", (app_id,))
@@ -324,7 +325,7 @@ def delete_application(app_id: str) -> bool:
 
 def is_admin(app_id: str) -> bool:
     """Check if given app_id belongs to the Admin user."""
-    conn = sqlite3.connect(DB_NAME, timeout=10)
+    conn = _db_connect(DB_NAME)
     try:
         cursor = conn.cursor()
         cursor.execute(
@@ -369,7 +370,7 @@ def register_user(username: str, password: str, requested_access: str, owner_ema
     password_hash = _hash_password(password)
     now = datetime.now().isoformat()
 
-    conn = sqlite3.connect(DB_NAME, timeout=10)
+    conn = _db_connect(DB_NAME)
     try:
         cursor = conn.cursor()
         cursor.execute("SELECT id FROM user_accounts WHERE lower(username) = lower(?)", (normalized_username,))
@@ -408,7 +409,7 @@ def login_with_credentials(username: str, password: str) -> Optional[Dict[str, A
     if not normalized_username:
         return None
 
-    conn = sqlite3.connect(DB_NAME, timeout=10)
+    conn = _db_connect(DB_NAME)
     try:
         cursor = conn.cursor()
         cursor.execute(

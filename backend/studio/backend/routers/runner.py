@@ -149,7 +149,6 @@ def run_tests(request: TestRunRequest):
             cmd.extend(["-m", request.marker])
 
         # Parallel Execution
-        # Parallel Execution
         if request.parallel:
             # If workers explicitly provided in request, use it.
             # If request.parallel_workers is None, check Config.DEFAULT_PARALLEL_WORKERS.
@@ -281,9 +280,6 @@ def download_report():
             headers=headers
         )
     else:
-        # If no report, return simple HTML
-        return FileResponse(path=os.path.join(root_dir, "pytest.ini"), status_code=404) # Mock 404
-        # Better: raise exception
         raise HTTPException(status_code=404, detail="Report not generated yet.")
 
 @router.delete("/delete/{filepath:path}")
