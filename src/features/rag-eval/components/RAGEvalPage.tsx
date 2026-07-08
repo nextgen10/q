@@ -117,6 +117,9 @@ import { PrintOnlyReport } from '@/components/Reports/PrintOnlyReport';
 import { PaginationControl } from '@/components/Common/PaginationControl';
 import { nexusTheme } from '@/theme';
 import { UbsLogo } from '@/components/UbsLogo';
+import ConfusionMatrixView from './ConfusionMatrixView';
+import { ConfigurationView } from './ConfigurationView';
+import type { ConfigState } from '../types/evaluation';
 
 const theme = nexusTheme;
 
@@ -203,18 +206,47 @@ function MetricExplanationCard({ title, description, details, example, color, ic
 }
 
 function EnterpriseDashboardContent() {
-  const [config, setConfig] = useState({
-    judgeModel: 'gpt-4o',
+  type ThresholdKey =
+    | 'faithfulnessThreshold'
+    | 'answerRelevancyThreshold'
+    | 'answerCorrectnessThreshold'
+    | 'contextRecallThreshold'
+    | 'contextPrecisionThreshold'
+    | 'rqsThreshold';
+  type WeightKey = 'alpha' | 'beta' | 'gamma';
+  const thresholdItems: Array<{ key: ThresholdKey; label: string }> = [
+    { key: 'faithfulnessThreshold', label: 'Faithfulness' },
+    { key: 'answerRelevancyThreshold', label: 'Answer Relevancy' },
+    { key: 'answerCorrectnessThreshold', label: 'Answer Correctness' },
+    { key: 'contextRecallThreshold', label: 'Context Recall' },
+    { key: 'contextPrecisionThreshold', label: 'Context Precision' },
+    { key: 'rqsThreshold', label: 'RQS' },
+  ];
+  const weightItems: Array<{ key: WeightKey; label: string }> = [
+    { key: 'alpha', label: 'Alpha (Answer Correctness)' },
+    { key: 'beta', label: 'Beta (Faithfulness)' },
+    { key: 'gamma', label: 'Gamma (Answer Relevancy)' },
+  ];
+
+  const [config, setConfig] = useState<ConfigState>({
     alpha: 0.4,
     beta: 0.3,
     gamma: 0.3,
-    concurrency: 5,
-    strictness: 0.7,
-    enableSafety: true,
     temperature: 0.0,
+    maxRows: 200,
+    faithfulnessEnabled: true,
+    answerRelevancyEnabled: true,
+    answerCorrectnessEnabled: true,
+    contextRecallEnabled: true,
+    contextPrecisionEnabled: true,
+    toxicityEnabled: true,
+    faithfulnessThreshold: 0.8,
+    answerRelevancyThreshold: 0.8,
+    answerCorrectnessThreshold: 0.8,
+    contextRecallThreshold: 0.75,
+    contextPrecisionThreshold: 0.75,
+    rqsThreshold: 0.75,
     exportFormat: 'PDF',
-    expertMode: false,
-    maxRows: 200
   });
   const [isExporting, setIsExporting] = useState(false);
   const router = useRouter();
@@ -223,7 +255,7 @@ function EnterpriseDashboardContent() {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const viewFromUrl = params.get('view');
-      if (viewFromUrl && ['insights', 'drilldown', 'history', 'about', 'config'].includes(viewFromUrl)) {
+      if (viewFromUrl && ['insights', 'drilldown', 'history', 'config', 'confusion'].includes(viewFromUrl)) {
         return viewFromUrl;
       }
     }
@@ -241,6 +273,8 @@ function EnterpriseDashboardContent() {
   };
 
   const theme = nexusTheme;
+  const muiTheme = useTheme();
+  const themeMode: 'light' | 'dark' = muiTheme.palette.mode === 'dark' ? 'dark' : 'light';
 
   const [data, setData] = useState<any>(null);
   const [isEvaluating, setIsEvaluating] = useState(false);
@@ -295,6 +329,17 @@ function EnterpriseDashboardContent() {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (data?.config) {
+      setConfig((prev) => ({ ...prev, ...data.config }));
+    }
+  }, [data?.id, data?.config]);
+
+  const effectiveConfig = useMemo(() => ({
+    ...(data?.config || {}),
+    ...config,
+  }), [config, data]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -496,15 +541,23 @@ function EnterpriseDashboardContent() {
 
     const formData = new FormData();
     formData.append("file", file);
-    formData.append("model", config.judgeModel);
     formData.append("alpha", config.alpha.toString());
     formData.append("beta", config.beta.toString());
     formData.append("gamma", config.gamma.toString());
-    formData.append("concurrency", config.concurrency.toString());
-    formData.append("strictness", config.strictness.toString());
     formData.append("temperature", config.temperature.toString());
-    formData.append("safety", config.enableSafety.toString());
     formData.append("max_rows", config.maxRows.toString());
+    formData.append("faithfulness_enabled", String(config.faithfulnessEnabled));
+    formData.append("answer_relevancy_enabled", String(config.answerRelevancyEnabled));
+    formData.append("answer_correctness_enabled", String(config.answerCorrectnessEnabled));
+    formData.append("context_recall_enabled", String(config.contextRecallEnabled));
+    formData.append("context_precision_enabled", String(config.contextPrecisionEnabled));
+    formData.append("toxicity_enabled", String(config.toxicityEnabled));
+    formData.append("faithfulness_threshold", String(config.faithfulnessThreshold));
+    formData.append("answer_relevancy_threshold", String(config.answerRelevancyThreshold));
+    formData.append("answer_correctness_threshold", String(config.answerCorrectnessThreshold));
+    formData.append("context_recall_threshold", String(config.contextRecallThreshold));
+    formData.append("context_precision_threshold", String(config.contextPrecisionThreshold));
+    formData.append("rqs_threshold", String(config.rqsThreshold));
 
     let animInterval: ReturnType<typeof setInterval> | null = null;
     try {
@@ -662,13 +715,13 @@ function EnterpriseDashboardContent() {
                 {activeView === 'insights' ? 'Production Intelligence' :
                   activeView === 'history' ? 'Historical Evaluations' :
                     activeView === 'drilldown' ? 'Experiments' :
-                      activeView === 'about' ? 'Methodology & Framework' : 'Configuration'}
+                      activeView === 'confusion' ? 'Confusion Matrix' : 'Configuration'}
               </Typography>
               <Typography variant="body2" color="text.secondary" sx={{ fontSize: { xs: '0.75rem', md: '0.85rem' } }}>
                 {activeView === 'insights' ? `Multimodal evaluation across ${leaderboardData.length} active agent architectures.` :
                   activeView === 'history' ? 'Archive of past evaluation runs and performance benchmarks.' :
                     activeView === 'drilldown' ? 'Deep dive into specific model metrics and granular analysis.' :
-                      activeView === 'about' ? 'Detailed breakdown of organizational RAG scoring benchmarks.' : 'System settings and preferences.'}
+                      activeView === 'confusion' ? 'Retrieval vs generation quality with per-bot error decomposition.' : 'System settings and preferences.'}
               </Typography>
             </Box>
 
@@ -814,7 +867,13 @@ function EnterpriseDashboardContent() {
                 color="primary"
                 startIcon={<Settings2 size={16} />}
                 onClick={() => {
-                  setSnackbarMsg('Neural Engine synchronized with new parameters.');
+                  const total = config.alpha + config.beta + config.gamma;
+                  if (total > 1) {
+                    setSnackbarMsg(`Invalid RQS weights: alpha + beta + gamma = ${total.toFixed(2)} (must be <= 1.00).`);
+                    setSaveSuccess(true);
+                    return;
+                  }
+                  setSnackbarMsg('Configuration updated (thresholds + RQS weights).');
                   setSaveSuccess(true);
                 }}
               >
@@ -855,9 +914,9 @@ function EnterpriseDashboardContent() {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -20 }}
                 transition={{ duration: 0.3 }}
-                style={{ height: ['about', 'history', 'config'].includes(activeView) ? '100%' : 'auto' }}
+                style={{ height: ['history', 'config', 'confusion'].includes(activeView) ? '100%' : 'auto' }}
               >
-                <Box sx={{ height: ['about', 'history', 'config'].includes(activeView) ? '100%' : 'auto' }}>
+                <Box sx={{ height: ['history', 'config', 'confusion'].includes(activeView) ? '100%' : 'auto' }}>
                   {/* Dashboard View */}
                   {activeView === 'insights' && (
                     <Grid container spacing={1.5} columns={12}>
@@ -1025,17 +1084,28 @@ function EnterpriseDashboardContent() {
                       {/* Leaderboard Table */}
                       <Grid size={{ xs: 12 }}>
                         <TableContainer component={Paper} sx={{ borderRadius: 2, bgcolor: 'background.paper', border: (theme) => `1px solid ${theme.palette.divider}` }}>
-                          <Box sx={{ px: 3, py: 2.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <Box sx={{ px: 3, py: 2.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                             <Typography sx={{ fontWeight: 800, fontSize: '0.85rem', lineHeight: 1.2 }}>Comparison Leaderboard</Typography>
-                            <Button
-                              variant="contained"
-                              color="primary"
-                              size="small"
-                              endIcon={<ChevronRight size={16} />}
-                              onClick={() => handleViewChange('history')}
-                            >
-                              View All Historical Runs
-                            </Button>
+                            <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }}>
+                              <Button
+                                variant="outlined"
+                                color="primary"
+                                size="small"
+                                endIcon={<ArrowUpRight size={16} />}
+                                onClick={() => handleViewChange('drilldown')}
+                              >
+                                Analysis
+                              </Button>
+                              <Button
+                                variant="contained"
+                                color="primary"
+                                size="small"
+                                endIcon={<ChevronRight size={16} />}
+                                onClick={() => handleViewChange('history')}
+                              >
+                                View All Historical Runs
+                              </Button>
+                            </Stack>
                           </Box>
                           <Table>
                             <TableHead>
@@ -1045,11 +1115,11 @@ function EnterpriseDashboardContent() {
                                 <TableCell sx={{ fontWeight: 800, color: 'text.secondary', fontSize: '0.75rem', textTransform: 'uppercase', borderBottom: (theme) => `1px solid ${theme.palette.divider}` }}>Master RQS Score</TableCell>
                                 <TableCell sx={{ fontWeight: 800, color: 'text.secondary', fontSize: '0.75rem', textTransform: 'uppercase', borderBottom: (theme) => `1px solid ${theme.palette.divider}` }}>Answer Correctness</TableCell>
                                 <TableCell sx={{ fontWeight: 800, color: 'text.secondary', fontSize: '0.75rem', textTransform: 'uppercase', borderBottom: (theme) => `1px solid ${theme.palette.divider}` }}>Faithfulness Score</TableCell>
+                                <TableCell sx={{ fontWeight: 800, color: 'text.secondary', fontSize: '0.75rem', textTransform: 'uppercase', borderBottom: (theme) => `1px solid ${theme.palette.divider}` }}>Hallucination</TableCell>
                                 <TableCell sx={{ fontWeight: 800, color: 'text.secondary', fontSize: '0.75rem', textTransform: 'uppercase', borderBottom: (theme) => `1px solid ${theme.palette.divider}` }}>Answer Relevancy</TableCell>
                                 <TableCell sx={{ fontWeight: 800, color: 'text.secondary', fontSize: '0.75rem', textTransform: 'uppercase', borderBottom: (theme) => `1px solid ${theme.palette.divider}` }}>Context Precision</TableCell>
                                 <TableCell sx={{ fontWeight: 800, color: 'text.secondary', fontSize: '0.75rem', textTransform: 'uppercase', borderBottom: (theme) => `1px solid ${theme.palette.divider}` }}>Context Recall</TableCell>
                                 <TableCell sx={{ fontWeight: 800, color: 'text.secondary', fontSize: '0.75rem', textTransform: 'uppercase', borderBottom: (theme) => `1px solid ${theme.palette.divider}` }}>Toxicity</TableCell>
-                                <TableCell align="right" sx={{ fontWeight: 800, color: 'text.secondary', fontSize: '0.75rem', textTransform: 'uppercase', borderBottom: (theme) => `1px solid ${theme.palette.divider}` }}>Analysis</TableCell>
                               </TableRow>
                             </TableHead>
                             <TableBody>
@@ -1086,22 +1156,14 @@ function EnterpriseDashboardContent() {
                                     </Stack>
                                   </TableCell>
                                   <TableCell sx={{ borderBottom: (theme) => `1px solid ${theme.palette.divider}` }}>{(row.avg_faithfulness * 100).toFixed(1)}%</TableCell>
+                                  <TableCell sx={{ borderBottom: (theme) => `1px solid ${theme.palette.divider}` }}>
+                                    {((1 - (row.avg_faithfulness || 0)) * 100).toFixed(1)}%
+                                  </TableCell>
                                   <TableCell sx={{ borderBottom: (theme) => `1px solid ${theme.palette.divider}` }}>{(row.avg_relevancy * 100).toFixed(1)}%</TableCell>
                                   <TableCell sx={{ borderBottom: (theme) => `1px solid ${theme.palette.divider}` }}>{(row.avg_context_precision * 100).toFixed(1)}%</TableCell>
                                   <TableCell sx={{ borderBottom: (theme) => `1px solid ${theme.palette.divider}` }}>{(row.retrieval_success * 100).toFixed(1)}%</TableCell>
                                   <TableCell sx={{ borderBottom: (theme) => `1px solid ${theme.palette.divider}` }}>
                                     {((row.avg_toxicity || 0) * 100).toFixed(2)}%
-                                  </TableCell>
-                                  <TableCell align="right" sx={{ borderBottom: (theme) => `1px solid ${theme.palette.divider}` }}>
-                                    <Tooltip title="View Detailed Analysis" arrow>
-                                      <IconButton
-                                        size="small"
-                                        color="primary"
-                                        onClick={() => handleViewChange('drilldown')}
-                                      >
-                                        <ArrowUpRight size={18} />
-                                      </IconButton>
-                                    </Tooltip>
                                   </TableCell>
                                 </TableRow>
                               ))}
@@ -1213,8 +1275,18 @@ function EnterpriseDashboardContent() {
                     const bots = Object.keys(data.summaries);
                     const safeVal = (v: any) => { const n = parseFloat(v); return isNaN(n) ? 0 : n; };
                     const mc = (v: number) => v >= 0.8 ? '#1F8A70' : v >= 0.5 ? '#D9822B' : '#C23030';
+                    const mh = (v: number) => v <= 0.2 ? '#1F8A70' : v <= 0.5 ? '#D9822B' : '#C23030';
                     const pageData = filteredTestCases.slice((drilldownPage - 1) * ITEMS_PER_PAGE, drilldownPage * ITEMS_PER_PAGE);
-                    const stickyHead = { position: 'sticky' as const, top: 0, zIndex: 2, bgcolor: (t: any) => t.palette.background.paper, borderRight: (t: any) => `1px solid ${t.palette.divider}` };
+                    const stickyHead = {
+                      position: 'sticky' as const,
+                      top: 0,
+                      zIndex: 2,
+                      bgcolor: (t: any) => t.palette.background.paper,
+                      borderRight: (t: any) => `1px solid ${t.palette.divider}`,
+                      whiteSpace: 'normal',
+                      wordBreak: 'break-word',
+                      lineHeight: 1.2,
+                    };
                     const vBorder = { borderRight: (t: any) => `1px solid ${t.palette.divider}` };
                     const truncCell = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 0 } as const;
                     const clampBox = { display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical' as const, overflow: 'hidden', textOverflow: 'ellipsis', wordBreak: 'break-word' as const };
@@ -1232,6 +1304,7 @@ function EnterpriseDashboardContent() {
                               <TableCell sx={{ ...stickyHead, fontWeight: 700, fontSize: '0.7rem', py: 1.5, width: '12%' }}>Context</TableCell>
                               <TableCell sx={{ ...stickyHead, fontWeight: 700, fontSize: '0.7rem', py: 1.5, width: '5%' }}>Bot</TableCell>
                               <TableCell sx={{ ...stickyHead, fontWeight: 700, fontSize: '0.7rem', py: 1.5, textAlign: 'center', width: '6%' }}>Faithfulness</TableCell>
+                              <TableCell sx={{ ...stickyHead, fontWeight: 700, fontSize: '0.7rem', py: 1.5, textAlign: 'center', width: '6%' }}>Hallucination</TableCell>
                               <TableCell sx={{ ...stickyHead, fontWeight: 700, fontSize: '0.7rem', py: 1.5, textAlign: 'center', width: '6%' }}>Relevancy</TableCell>
                               <TableCell sx={{ ...stickyHead, fontWeight: 700, fontSize: '0.7rem', py: 1.5, textAlign: 'center', width: '6%' }}>Context Precision</TableCell>
                               <TableCell sx={{ ...stickyHead, fontWeight: 700, fontSize: '0.7rem', py: 1.5, textAlign: 'center', width: '6%' }}>Context Recall</TableCell>
@@ -1244,6 +1317,7 @@ function EnterpriseDashboardContent() {
                               bots.map((bot, bIdx) => {
                                 const m = data.bot_metrics[bot]?.[testCase.id];
                                 const faith = safeVal(m?.faithfulness);
+                                const hall = Math.max(0, Math.min(1, 1 - faith));
                                 const relev = safeVal(m?.answer_relevancy);
                                 const ctxP = safeVal(m?.context_precision);
                                 const ctxR = safeVal(m?.context_recall);
@@ -1291,6 +1365,9 @@ function EnterpriseDashboardContent() {
                                       <Tooltip title={`Faithfulness: ${faith.toFixed(4)}`} placement="top" arrow>
                                         <TableCell sx={{ py: 1, textAlign: 'center', fontWeight: 600, fontSize: '0.78rem', color: mc(faith), ...vBorder }}>{faith.toFixed(2)}</TableCell>
                                       </Tooltip>
+                                      <Tooltip title={`Hallucination: ${hall.toFixed(4)}`} placement="top" arrow>
+                                        <TableCell sx={{ py: 1, textAlign: 'center', fontWeight: 600, fontSize: '0.78rem', color: mh(hall), ...vBorder }}>{hall.toFixed(2)}</TableCell>
+                                      </Tooltip>
                                       <Tooltip title={`Relevancy: ${relev.toFixed(4)}`} placement="top" arrow>
                                         <TableCell sx={{ py: 1, textAlign: 'center', fontWeight: 600, fontSize: '0.78rem', color: mc(relev), ...vBorder }}>{relev.toFixed(2)}</TableCell>
                                       </Tooltip>
@@ -1319,201 +1396,20 @@ function EnterpriseDashboardContent() {
 
 
 
-                  {activeView === 'config' && (
-                    <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-                      <Grid container spacing={1.5} sx={{ flexGrow: 1, minHeight: 0 }}>
-                        {/* Left Column - Core Intelligence & RQS Weights */}
-                        <Grid size={{ xs: 12, md: 6 }} sx={{ height: '100%' }}>
-                          <Paper sx={{ px: 2, py: 1.5, borderRadius: 2, bgcolor: 'background.paper', border: (theme) => `1px solid ${theme.palette.divider}`, boxShadow: (theme) => theme.palette.mode === 'dark' ? '0 0 30px rgba(230, 0, 0, 0.2)' : '0 10px 30px rgba(0, 0, 0, 0.05)', height: '100%', display: 'flex', flexDirection: 'column' }}>
-                            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                              <Typography sx={{ fontWeight: 800, fontSize: '0.85rem', letterSpacing: '-0.01em' }}>Neural Engine Configuration</Typography>
-                              <FormControlLabel
-                                control={<Switch size="small" checked={config.expertMode} onChange={(e) => setConfig({ ...config, expertMode: e.target.checked })} />}
-                                label={<Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.65rem', color: config.expertMode ? 'primary.main' : 'text.secondary' }}>EXPERT</Typography>}
-                              />
-                            </Box>
-
-                            {/* Section 1: Core Intelligence */}
-                            <Typography variant="overline" sx={{ color: 'primary.main', fontWeight: 900, mb: 0.5, display: 'block', fontSize: '0.6rem' }}>I. Core Intelligence</Typography>
-
-                            <Box sx={{ mb: 1 }}>
-                              <Typography variant="caption" sx={{ mb: 1, color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 1, fontWeight: 600 }}>
-                                <Cpu size={14} /> Judge Model (LLM)
-                              </Typography>
-                              <Grid container spacing={1.5}>
-                                {['gpt-4o', 'gpt-3.5-turbo', 'claude-3-sonnet'].map((m) => (
-                                  <Grid size={{ xs: 4 }} key={m}>
-                                    <Button
-                                      fullWidth
-                                      variant={config.judgeModel === m ? 'contained' : 'outlined'}
-                                      color={config.judgeModel === m ? 'primary' : 'inherit'}
-                                      size="small"
-                                      onClick={() => setConfig({ ...config, judgeModel: m })}
-                                      sx={{ p: 1, minHeight: 0 }}
-                                    >
-                                      <Typography variant="caption" fontWeight={700} fontSize="0.65rem">{m.toUpperCase()}</Typography>
-                                    </Button>
-                                  </Grid>
-                                ))}
-                              </Grid>
-                            </Box>
-
-                            <Grid container spacing={1.5} sx={{ mb: 1 }}>
-                              <Grid size={{ xs: 6 }}>
-                                <Typography variant="caption" sx={{ mb: 1, color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 1, fontWeight: 600 }}>
-                                  <Thermometer size={14} /> Temperature
-                                </Typography>
-                                <Stack direction="row" spacing={1.5} alignItems="center">
-                                  <Slider
-                                    size="small"
-                                    value={config.temperature}
-                                    min={0} max={1} step={0.1}
-                                    onChange={(_, v) => setConfig({ ...config, temperature: v as number })}
-                                    sx={{ flex: 1 }}
-                                  />
-                                  <Typography variant="caption" sx={{ minWidth: 25, fontWeight: 700, fontSize: '0.7rem' }}>{config.temperature.toFixed(1)}</Typography>
-                                </Stack>
-                              </Grid>
-                              <Grid size={{ xs: 6 }}>
-                                <Typography variant="caption" sx={{ mb: 1, color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 1, fontWeight: 600 }}>
-                                  <Users size={14} /> Workers
-                                </Typography>
-                                <Stack direction="row" spacing={1.5} alignItems="center">
-                                  <Slider
-                                    size="small"
-                                    value={config.concurrency}
-                                    min={1} max={20} step={1}
-                                    onChange={(_, v) => setConfig({ ...config, concurrency: v as number })}
-                                    sx={{ flex: 1 }}
-                                  />
-                                  <Typography variant="caption" sx={{ minWidth: 25, fontWeight: 700, fontSize: '0.7rem' }}>{config.concurrency}x</Typography>
-                                </Stack>
-                              </Grid>
-                            </Grid>
-
-                            <Divider sx={{ my: 1, borderColor: (theme) => theme.palette.divider }} />
-
-                            {/* Section 2: RQS Weights */}
-                            <Typography variant="overline" sx={{ color: 'primary.main', fontWeight: 900, mb: 0.5, display: 'block', fontSize: '0.6rem' }}>II. Scoring Architecture (RQS)</Typography>
-
-                            <Grid container spacing={1.5}>
-                              {[
-                                { label: 'Alpha (Semantic)', key: 'alpha', color: '#D00000' },
-                                { label: 'Beta (Faithful)', key: 'beta', color: '#D00000' },
-                                { label: 'Gamma (Relevant)', key: 'gamma', color: '#D00000' }
-                              ].map((param) => (
-                                <Grid size={{ xs: 4 }} key={param.key}>
-                                  <Box sx={{ p: 1, bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)', borderRadius: 1.5, border: (theme) => `1px solid ${theme.palette.divider}` }}>
-                                    <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, display: 'block', mb: 0.5, fontSize: '0.65rem' }}>{param.label}</Typography>
-                                    <Stack direction="row" spacing={1} alignItems="center">
-                                      <Slider
-                                        size="small"
-                                        value={(config as any)[param.key]}
-                                        min={0} max={1} step={0.05}
-                                        onChange={(_, v) => setConfig({ ...config, [param.key]: v as number })}
-                                        sx={{ color: param.color }}
-                                      />
-                                      <Typography variant="caption" sx={{ fontWeight: 800, fontSize: '0.7rem', minWidth: 30 }}>{(config as any)[param.key].toFixed(2)}</Typography>
-                                    </Stack>
-                                  </Box>
-                                </Grid>
-                              ))}
-                            </Grid>
-                            {(config.alpha + config.beta + config.gamma) > 1.0 && (
-                              <Alert severity="warning" sx={{ mt: 1, fontSize: '0.65rem', py: 0.25 }}>
-                                <Typography variant="caption" sx={{ fontWeight: 700 }}>
-                                  Weight sum exceeds 1.0 ({(config.alpha + config.beta + config.gamma).toFixed(2)}). Weights will be auto-normalized during evaluation.
-                                </Typography>
-                              </Alert>
-                            )}
-                          </Paper>
-                        </Grid>
-
-                        {/* Right Column - System Guardrails */}
-                        <Grid size={{ xs: 12, md: 6 }}>
-                          <Paper sx={{ px: 2, py: 2, borderRadius: 2, bgcolor: 'background.paper', border: (theme) => `1px solid ${theme.palette.divider}`, boxShadow: (theme) => theme.palette.mode === 'dark' ? '0 0 30px rgba(208, 0, 0, 0.15)' : '0 10px 30px rgba(0,0,0,0.05)', height: '100%', display: 'flex', flexDirection: 'column' }}>
-                            <Typography variant="overline" sx={{ color: 'primary.main', fontWeight: 900, mb: 1, display: 'block', fontSize: '0.6rem' }}>III. System Guardrails</Typography>
-
-                            <Box sx={{ mb: 0.75 }}>
-                              <Box sx={{ p: 1.25, bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)', borderRadius: 2, border: (theme) => `1px solid ${theme.palette.divider}` }}>
-                                <Typography variant="caption" sx={{ mb: 1, color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 1, fontWeight: 600 }}>
-                                  <Target size={14} /> Precision Threshold
-                                </Typography>
-                                <Slider
-                                  size="small"
-                                  value={config.strictness}
-                                  min={0.5} max={1} step={0.01}
-                                  onChange={(_, v) => setConfig({ ...config, strictness: v as number })}
-                                  valueLabelDisplay="auto"
-                                />
-                                <Typography variant="caption" sx={{ color: 'text.secondary', mt: 1, display: 'block', fontSize: '0.65rem' }}>
-                                  Minimum confidence required for a "Pass" status.
-                                </Typography>
-                              </Box>
-                            </Box>
-
-                            <Box sx={{ mb: 0.75 }}>
-                              <Box sx={{ p: 1.25, bgcolor: (theme) => theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)', borderRadius: 2, border: (theme) => `1px solid ${theme.palette.divider}` }}>
-                                <Typography variant="caption" sx={{ mb: 1, color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 1, fontWeight: 600 }}>
-                                  <AlignLeft size={14} /> Dataset Size Limit
-                                </Typography>
-                                <Slider
-                                  size="small"
-                                  value={config.maxRows}
-                                  min={10} max={1000} step={10}
-                                  onChange={(_, v) => setConfig({ ...config, maxRows: v as number })}
-                                  valueLabelDisplay="auto"
-                                />
-                                <Typography variant="caption" sx={{ color: 'text.secondary', mt: 1, display: 'block', fontSize: '0.65rem' }}>
-                                  Maximum number of rows allowed for evaluation (Safety Limit: {config.maxRows}).
-                                </Typography>
-                              </Box>
-                            </Box>
-
-                            <Box sx={{ mb: 0.75 }}>
-                              <Paper variant="outlined" sx={{ p: 1.25, bgcolor: 'transparent', borderColor: 'divider', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                <Box>
-                                  <Typography variant="caption" sx={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1, fontSize: '0.75rem' }}>
-                                    <Shield size={14} /> Automated Safety
-                                  </Typography>
-                                  <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.65rem' }}>Scan for hallucination triggers</Typography>
-                                </Box>
-                                <Switch size="small" checked={config.enableSafety} onChange={(e) => setConfig({ ...config, enableSafety: e.target.checked })} />
-                              </Paper>
-                            </Box>
-
-                            <Box sx={{ mb: 1 }}>
-                              <Paper variant="outlined" sx={{ p: 1.5, bgcolor: 'transparent', borderColor: 'divider' }}>
-                                <Typography variant="caption" sx={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 1, mb: 1, fontSize: '0.75rem' }}>
-                                  <FileJson size={14} /> Export Format
-                                </Typography>
-                                <Grid container spacing={1.5}>
-                                  {['PDF', 'JSON', 'Excel'].map((format) => (
-                                    <Grid size={{ xs: 4 }} key={format}>
-                                      <Button
-                                        fullWidth
-                                        variant={config.exportFormat === format ? 'contained' : 'outlined'}
-                                        color={config.exportFormat === format ? 'primary' : 'inherit'}
-                                        size="small"
-                                        onClick={() => setConfig({ ...config, exportFormat: format })}
-                                        sx={{ p: 1, minHeight: 0 }}
-                                      >
-                                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                                          {format === 'PDF' && <FileText size={12} />}
-                                          {format === 'JSON' && <FileJson size={12} />}
-                                          {format === 'Excel' && <FileSpreadsheet size={12} />}
-                                          <Typography variant="caption" fontWeight={700} fontSize="0.65rem">{format}</Typography>
-                                        </Box>
-                                      </Button>
-                                    </Grid>
-                                  ))}
-                                </Grid>
-                              </Paper>
-                            </Box>
-                          </Paper>
-                        </Grid>
-                      </Grid>
+                  {activeView === 'confusion' && (
+                    <Box sx={{ height: '100%', overflow: 'auto' }}>
+                      <ConfusionMatrixView data={data} themeMode={themeMode} />
                     </Box>
+                  )}
+
+                  {activeView === 'config' && (
+                    <ConfigurationView
+                      config={effectiveConfig as ConfigState}
+                      setConfig={setConfig}
+                      themeMode={themeMode}
+                      thresholdItems={thresholdItems}
+                      weightItems={weightItems}
+                    />
                   )}
 
 
@@ -1946,7 +1842,7 @@ function SearchParamsHandler({ onViewChange }: { onViewChange: (view: string) =>
 
   useEffect(() => {
     const viewFromUrl = searchParams.get('view');
-    if (viewFromUrl && ['insights', 'drilldown', 'history', 'about', 'config'].includes(viewFromUrl)) {
+    if (viewFromUrl && ['insights', 'drilldown', 'history', 'config', 'confusion'].includes(viewFromUrl)) {
       onViewChange(viewFromUrl);
     }
   }, [searchParams, onViewChange]);

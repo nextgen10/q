@@ -4,7 +4,7 @@ import React, { Suspense } from 'react';
 import AuthGuard from '@/components/AuthGuard';
 import { Box } from '@mui/material';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { LayoutDashboard, Activity, History, Settings, FileText } from 'lucide-react';
+import { LayoutDashboard, Activity, History, Settings, FileText, Target } from 'lucide-react';
 import { UnifiedNavBar } from '@/components/UnifiedNavBar';
 import ThemeToggle from '@/components/ThemeToggle';
 import { useAuth } from '@/contexts/AuthContext';
@@ -20,6 +20,7 @@ function RAGEvalNav() {
     const items = [
         { id: 'insights', label: 'Dashboard', icon: <LayoutDashboard size={16} />, onClick: () => router.push('/rag-eval?view=insights') },
         { id: 'drilldown', label: 'Experiments', icon: <Activity size={16} />, onClick: () => router.push('/rag-eval?view=drilldown') },
+        { id: 'confusion', label: 'Confusion Matrix', icon: <Target size={16} />, onClick: () => router.push('/rag-eval?view=confusion') },
         { id: 'history', label: 'History', icon: <History size={16} />, onClick: () => router.push('/rag-eval?view=history') },
         { id: 'prompts', label: 'Prompts', icon: <FileText size={16} />, onClick: () => router.push('/rag-eval/prompts') },
         { id: 'config', label: 'Configuration', icon: <Settings size={16} />, onClick: () => router.push('/rag-eval?view=config') },

@@ -9,9 +9,10 @@ def run(playwright: Playwright) -> None:
     page.goto("https://www.testmuai.com/")
     page.get_by_role("link", name="Login").click()
     page.get_by_role("textbox", name="Email Address").click()
-    page.get_by_role("textbox", name="Email Address").fill("abc.com")
+    page.get_by_role("textbox", name="Email Address").fill("aniket@gmail.com")
     page.get_by_role("textbox", name="Email Address").press("Tab")
-    page.get_by_role("textbox", name="Password").fill("abc123")
+    page.get_by_role("textbox", name="Password").fill("aniket")
+    expect(page.get_by_role("heading")).to_contain_text("Log in to your account")
 
     # ---------------------
     context.close()

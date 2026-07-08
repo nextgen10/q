@@ -10,3 +10,4 @@ class GeneratedPage(BasePage):
         self.type_text(GeneratedLocators.EMAIL_ADDRESS_TEXTBOX, data.get("EMAIL_ADDRESS_TEXTBOX_DATA", [""] * 1)[0])
         self.press_key(GeneratedLocators.EMAIL_ADDRESS_TEXTBOX, "Tab")
         self.type_text(GeneratedLocators.PASSWORD_TEXTBOX, data.get("PASSWORD_TEXTBOX_DATA", [""] * 1)[0])
+        self.verify_element_contains_text(GeneratedLocators.INTERNAL_ROLE_HEADING, "Log in to your account")

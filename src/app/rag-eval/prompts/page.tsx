@@ -9,7 +9,7 @@ import UBSSnackbar from '@/components/UBSSnackbar';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import {
-    Brain, ShieldCheck, GitCompare, Gauge, Target, Layers, Activity as ActivityIcon
+    Brain, Lightbulb, ListChecks
 } from 'lucide-react';
 import { RAG_API_BASE_URL } from '@/features/rag-eval/utils/config';
 import { authFetch } from '@/features/agent-eval/utils/authFetch';
@@ -29,12 +29,8 @@ interface PromptData {
 }
 
 const ICON_MAP: Record<string, React.ReactNode> = {
-    rag_faithfulness: <ShieldCheck size={18} />,
-    rag_relevancy: <Target size={18} />,
-    rag_context_precision: <Gauge size={18} />,
-    rag_context_recall: <Layers size={18} />,
-    rag_correctness: <GitCompare size={18} />,
-    rag_toxicity: <ActivityIcon size={18} />,
+    combined_metrics_batch: <ListChecks size={18} />,
+    recommendation: <Lightbulb size={18} />,
 };
 
 function PromptBlock({ label, content, onCopy }: { label: string; content: string; onCopy: () => void }) {
@@ -111,7 +107,7 @@ export default function RAGPromptsPage() {
     const theme = useTheme();
     const [prompts, setPrompts] = useState<PromptData[]>([]);
     const [loading, setLoading] = useState(true);
-    const [expandedSet, setExpandedSet] = useState<Set<string>>(new Set(['rag_faithfulness']));
+    const [expandedSet, setExpandedSet] = useState<Set<string>>(new Set(['combined_metrics_batch']));
     const [copiedId, setCopiedId] = useState<string | null>(null);
     const [snackbar, setSnackbar] = useState<{ open: boolean; message: string; severity: 'success' | 'error' }>({ open: false, message: '', severity: 'success' });
 
@@ -164,7 +160,7 @@ export default function RAGPromptsPage() {
                     Prompts
                 </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ fontSize: { xs: '0.75rem', md: '0.85rem' } }}>
-                    Prompts used during RAG Eval. Includes correctness, faithfulness, relevancy, context precision/recall, and toxicity definitions. To edit, update the JSON files in <code>backend/prompts/</code>.
+                    Source-aligned prompt templates used by RAG Eval. Includes combined batch scoring and recommendation generation prompts from <code>backend/prompts/</code>.
                 </Typography>
             </Box>
 

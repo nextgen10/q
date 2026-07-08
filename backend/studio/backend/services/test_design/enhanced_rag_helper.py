@@ -1,11 +1,13 @@
+import os
 # enhanced_rag_helper.py
+os.environ.setdefault("ANONYMIZED_TELEMETRY", "FALSE")
 
-from sentence_transformers import SentenceTransformer
 import chromadb
 import json
-import os
 from datetime import datetime
 import hashlib
+import math
+import re
 from typing import List, Dict, Any, Optional
 import logging
 
@@ -18,8 +20,8 @@ class EnhancedRAGHelper:
         """
         Initialize enhanced RAG system with persistent storage and learning capabilities
         """
-        # Use better embedding model for improved accuracy
-        self.model = SentenceTransformer("all-mpnet-base-v2")  # Better than all-MiniLM-L6-v2
+        # LLM-only mode: avoid external embedding model downloads.
+        self.embedding_model_name = "local-hash-v1"
         
         # Persistent ChromaDB client
         self.client = chromadb.PersistentClient(path=db_path)
@@ -40,6 +42,17 @@ class EnhancedRAGHelper:
         )
         
         logger.info("Enhanced RAG system initialized with persistent storage")
+
+    def _encode_text(self, text: str, dim: int = 384) -> List[float]:
+        """Deterministic local embedding to avoid model dependencies."""
+        vec = [0.0] * dim
+        for token in re.findall(r"\w+", (text or "").lower()):
+            h = int(hashlib.sha256(token.encode("utf-8")).hexdigest(), 16)
+            idx = h % dim
+            sign = -1.0 if ((h >> 1) & 1) else 1.0
+            vec[idx] += sign
+        norm = math.sqrt(sum(v * v for v in vec)) or 1.0
+        return [v / norm for v in vec]
     
     def ingest_testcases_from_json(self, filepath: str):
         """Load sample test cases with enhanced metadata"""
@@ -51,7 +64,7 @@ class EnhancedRAGHelper:
             test_cases = item['testCases']
             
             # Create richer embeddings
-            embedding = self.model.encode(story).tolist()
+            embedding = self._encode_text(story)
             
             # Enhanced metadata with keywords and domain info (ChromaDB compatible)
             metadata = {
@@ -82,7 +95,7 @@ class EnhancedRAGHelper:
             story_id = self._generate_story_id(user_story)
             
             # Create embedding
-            embedding = self.model.encode(user_story).tolist()
+            embedding = self._encode_text(user_story)
             
             # Enhanced metadata (ChromaDB compatible)
             metadata = {
@@ -115,7 +128,7 @@ class EnhancedRAGHelper:
         Enhanced retrieval with contextual understanding and quality scoring
         """
         try:
-            query_embedding = self.model.encode(user_story).tolist()
+            query_embedding = self._encode_text(user_story)
             
             # Get more candidates for better filtering
             results = self.collection.query(
@@ -207,7 +220,7 @@ class EnhancedRAGHelper:
             feedback_text = self._create_enriched_feedback_text(
                 user_feedback, testcase_quality_score, feedback_categories, missing_scenarios
             )
-            embedding = self.model.encode(feedback_text).tolist()
+            embedding = self._encode_text(feedback_text)
             
             # 💾 STORE IN FEEDBACK COLLECTION
             self.feedback_collection.add(
@@ -355,7 +368,7 @@ class EnhancedRAGHelper:
                     "improvement_date": datetime.now().isoformat()
                 })
                 
-                embedding = self.model.encode(original_story).tolist()
+                embedding = self._encode_text(original_story)
                 
                 self.collection.add(
                     documents=[original_story],
@@ -558,7 +571,7 @@ class EnhancedRAGHelper:
             return {
                 "total_stories_learned": total_stories,
                 "total_feedback_received": total_feedback,
-                "embedding_model": "all-mpnet-base-v2",
+                "embedding_model": self.embedding_model_name,
                 "last_updated": datetime.now().isoformat(),
                 "feedback_quality_distribution": feedback_quality_dist,
                 "domain_performance": domain_stats,
